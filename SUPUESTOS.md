@@ -35,6 +35,13 @@ Formato libre; el contenido importa más que la forma.
   personaje salga de pantalla. Las monedas recogidas no reaparecen al morir.*
 - *R-81: con cero vidas se detiene solo el personaje; R repone las tres vidas
   y las monedas. F5 también reinicia el nivel al crear un mundo nuevo.*
+- *R-71: F2 alterna entre editar y jugar. Se dibujan plataformas rectangulares
+  arrastrando y se borran con clic derecho. Se conservan el suelo, los huecos,
+  las plataformas originales, las monedas y la aparición; el reloj y el panel
+  siguen funcionando mientras el personaje está pausado.*
+- *R-71: F3 guarda un solo mapa local en `nivel-editor.txt`, bajo la carpeta
+  de guardado de LÖVE. Se carga el último guardado completo al crear un mundo;
+  F5 descarta lo que no se guardó.*
 
 ## Lo que dejé fuera, y por qué
 

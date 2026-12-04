@@ -1,6 +1,8 @@
 -- Lo que se ve. Nada de lógica aquí: si una decisión del juego acaba en este
 -- fichero, deja de poder probarse sin abrir una ventana.
 local sonido = require("src.sonido")
+local editor = require("src.editor")
+local decision = require("src.decision")
 local pintar = {}
 
 function pintar.mundo(m)
@@ -10,10 +12,12 @@ function pintar.mundo(m)
   -- así encogerla no deja al jugador ni al suelo fuera de la pantalla. El
   -- push/pop se lleva la transformación antes de la ayuda: ella y el panel del
   -- reto se pintan en píxeles de pantalla, sin escalar.
-  love.graphics.push()
   local escala = math.min(m.ancho / m.anchoLogico, m.alto / m.altoLogico)
-  love.graphics.translate((m.ancho - m.anchoLogico * escala) / 2,
-                          (m.alto - m.altoLogico * escala) / 2)
+  local ox, oy = (m.ancho - m.anchoLogico * escala) / 2, (m.alto - m.altoLogico * escala) / 2
+  editor.actualizar(m, escala, ox, oy, decision.bloquea())
+
+  love.graphics.push()
+  love.graphics.translate(ox, oy)
   love.graphics.scale(escala)
 
   love.graphics.setColor(0.18, 0.21, 0.27)
@@ -33,13 +37,24 @@ function pintar.mundo(m)
   local j = m.jugador
   love.graphics.setColor(0.31, 0.61, 0.98)
   love.graphics.rectangle("fill", j.x, j.y, j.w, j.h, 4)
+  local borrador = m.editor.borrador
+  if borrador then
+    love.graphics.setColor(0.31, 0.85, 0.70)
+    love.graphics.rectangle("line", borrador.x, borrador.y, borrador.w, borrador.h)
+  end
 
   love.graphics.pop()
 
-  love.graphics.setColor(0.55, 0.6, 0.7)
-  love.graphics.print(
-    "flechas o A/D · espacio salta · R reinicia · C copia · E entrega ya · " ..
-    "F5 recarga tu código · TAB esconde el panel · M silencia/reactiva", 14, 12)
+  if m.editor.activo then
+    love.graphics.setColor(0.65, 0.92, 0.83)
+    love.graphics.print("Editor · arrastrá para dibujar · clic derecho borra · F3 guarda · F2 juega · TAB panel", 14, 12)
+    if m.editor.aviso then love.graphics.print(m.editor.aviso, 14, 55) end
+  else
+    love.graphics.setColor(0.55, 0.6, 0.7)
+    love.graphics.print(
+      "flechas o A/D · espacio salta · R reinicia · F2 editor · C copia · E entrega ya · " ..
+      "F5 recarga tu código · TAB esconde el panel · M silencia/reactiva", 14, 12)
+  end
   -- En píxeles de pantalla, al lado del aviso de recarga y antes del panel.
   -- Si no cabe, usa la franja libre de 12 px por encima de la ayuda.
   local marcador = ("Vidas: %d"):format(m.vidas)

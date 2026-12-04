@@ -10,8 +10,8 @@
   de la transformación, el tamaño lógico de cada rectángulo para poder
   reconocer el jugador y las plataformas.
 ]]
-local function conGraficos(cuerpo)
-  local real = love.graphics
+local function conGraficos(cuerpo, entrada)
+  local real, archivos, teclado, mouse = love.graphics, love.filesystem, love.keyboard, love.mouse
   local g = { escala = 1, tx = 0, ty = 0, pila = {}, rects = {}, textos = {} }
   function g.clear() end
   function g.setColor() end
@@ -47,8 +47,23 @@ local function conGraficos(cuerpo)
     }
   end
   love.graphics = g
+  love.filesystem = {
+    read = function () return entrada and entrada.archivo end,
+    append = function (_, datos)
+      entrada.archivo = (entrada.archivo or "") .. datos
+      return true
+    end,
+  }
+  love.keyboard = { isDown = function (tecla)
+    if tecla == "m" then return teclado.isDown(tecla) end
+    return entrada and entrada[tecla] == true or false
+  end }
+  love.mouse = {
+    getPosition = function () return entrada.x, entrada.y end,
+    isDown = function (boton) return entrada[boton] == true end,
+  }
   local ok, err = pcall(cuerpo, g)
-  love.graphics = real
+  love.graphics, love.filesystem, love.keyboard, love.mouse = real, archivos, teclado, mouse
   if not ok then error(err, 0) end
 end
 
@@ -134,6 +149,61 @@ return function (t)
     local vy = m.jugador.vy
     m:actualizar(1 / 60, { saltar = true })
     esperar(m.jugador.vy > vy, "en el aire, saltar otra vez no hace nada")
+  end)
+
+  t("R-71: dibujar, guardar, recuperar, jugar y borrar una plataforma", function (esperar)
+    local m = motor.nuevo(480, 360)
+    local entrada = { x = 80, y = 189 }
+    conGraficos(function ()
+      local function tecla(mundo, nombre)
+        entrada[nombre] = true
+        pintar.mundo(mundo)
+        entrada[nombre] = false
+        pintar.mundo(mundo)
+      end
+      local function arrastrar(x, y, x2, y2)
+        entrada.x, entrada.y, entrada[1] = x, y, true
+        pintar.mundo(m)
+        entrada.x, entrada.y, entrada[1] = x2, y2, false
+        pintar.mundo(m)
+      end
+      tecla(m, "f2")
+      local x, y = m.jugador.x, m.jugador.y
+      m:actualizar(1 / 60, { derecha = true })
+      esperar(m.jugador.x == x and m.jugador.y == y, "editar pausa solo al personaje")
+      arrastrar(25, 95, 60, 115)
+      esperar(#m.plataformas == 3, "no se puede tapar la aparición")
+      arrastrar(80, 189, 120, 197)
+      local p = m.plataformas[4]
+      esperar(p and p.x == 160 and p.y == 288 and p.w == 80 and p.h == 16,
+        "dibuja un rectángulo lógico incluso con la ventana redimensionada")
+      esperar(entrada.archivo == nil, "dibujar no guarda todavía")
+      tecla(m, "f3")
+      esperar(entrada.archivo and #entrada.archivo > 0, "F3 guarda el mapa local")
+      entrada.archivo = (entrada.archivo or "") .. "\n[100,100"
+
+      local nuevo = motor.nuevo(480, 360)
+      pintar.mundo(nuevo)
+      local guardada = nuevo.plataformas[4]
+      esperar(guardada and guardada.x == 160 and guardada.y == 288 and guardada.w == 80 and guardada.h == 16,
+        "un mundo nuevo recupera el último mapa completo")
+      nuevo.jugador.x = 170
+      for _ = 1, 120 do nuevo:actualizar(1 / 60, {}) end
+      esperar(nuevo.jugador.enSuelo and nuevo.jugador.y + nuevo.jugador.h == 288,
+        "se puede aterrizar sobre la plataforma recuperada")
+
+      tecla(nuevo, "f2")
+      entrada.x, entrada.y, entrada[2] = 90, 192, true
+      pintar.mundo(nuevo)
+      entrada[2] = false
+      pintar.mundo(nuevo)
+      esperar(#nuevo.plataformas == 3, "clic derecho borra lo editado y no el escenario base")
+      tecla(nuevo, "f3")
+      tecla(nuevo, "f2")
+      local otro = motor.nuevo(480, 360)
+      pintar.mundo(otro)
+      esperar(#otro.plataformas == 3, "guardar después de borrar actualiza el mapa recuperado")
+    end, entrada)
   end)
 
   t("R-51: salto y muerte suenan distinto; M silencia hasta volver a pulsarla", function (esperar)

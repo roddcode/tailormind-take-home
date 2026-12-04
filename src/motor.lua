@@ -55,6 +55,23 @@ local function solapan(a, b)
   return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h
 end
 
+--- El editor no cambia las piezas originales ni puede tapar la aparición.
+function motor:admitePlataforma(p, guardadas)
+  local suelo = self.plataformas[1]
+  if p.w < 16 or p.h < 16 or p.x < suelo.x or p.x + p.w > suelo.x + suelo.w
+    or p.y < 0 or p.y + p.h > suelo.y then return false end
+  local j, inicio = self.jugador, self.inicio
+  if solapan(p, { x = inicio.x, y = inicio.y, w = j.w, h = j.h }) then return false end
+  if not guardadas and solapan(p, j) then return false end
+  for _, otra in ipairs(guardadas or self.plataformas) do
+    if solapan(p, otra) then return false end
+  end
+  for _, c in ipairs(self.monedas) do
+    if solapan(p, c) then return false end
+  end
+  return true
+end
+
 local function recolocar(m)
   local j = m.jugador
   j.x, j.y, j.vx, j.vy, j.enSuelo = m.inicio.x, m.inicio.y, 0, 0, false
@@ -65,7 +82,7 @@ function motor:actualizar(dt, entrada)
   local j = self.jugador
   entrada = entrada or {}
   self.eventoSonido = nil
-  if self.vidas == 0 then return self end
+  if self.vidas == 0 or (self.editor and self.editor.activo) then return self end
 
   j.vx = 0
   if entrada.izquierda then j.vx = -VELOCIDAD end
