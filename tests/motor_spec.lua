@@ -104,7 +104,7 @@ end
 -- El texto del marcador, tal y como lo pinta `pintar.mundo`.
 local function marcador(g)
   for _, t in ipairs(g.textos) do
-    if t.texto:match("^Monedas: %d+$") then return t end
+    if t.texto:match("^Vidas: %d+") then return t end
   end
 end
 
@@ -287,11 +287,11 @@ return function (t)
     end
   end)
 
-  -- R-10: una moneda en el suelo y una encima de cada plataforma.
-  t("R-10: el nivel reparte una moneda por plataforma y ninguna empieza recogida", function (esperar)
+  -- Se conserva el reparto de R-10; R-81 cambia qué suma cada moneda.
+  t("R-81: el nivel reparte tres monedas y empieza con tres vidas", function (esperar)
     local m = motor.nuevo()
     esperar(#m.monedas == 3, ("se reparten tres monedas: %d"):format(#m.monedas))
-    esperar(m.monedasRecogidas == 0, "el marcador empieza a cero")
+    esperar(m.vidas == 3, "el marcador empieza con tres vidas")
     for _, c in ipairs(m.monedas) do
       esperar(not c.recogida, "ninguna empieza recogida")
     end
@@ -304,13 +304,13 @@ return function (t)
     end
     -- El jugador cae donde empieza: no hay ninguna debajo ni encima de él.
     for _ = 1, 200 do m:actualizar(1 / 60, {}) end
-    esperar(m.monedasRecogidas == 0, "caer al suelo no recoge ninguna")
+    esperar(m.vidas == 3, "aterrizar no gasta ni suma vidas")
     for _, c in ipairs(m.monedas) do
       esperar(not c.recogida, "ninguna se recoge sola")
     end
   end)
 
-  t("R-10: tocar una moneda suma una, la quita y no vuelve a sumar", function (esperar)
+  t("R-81: tocar una moneda suma una vida, la quita y no vuelve a sumar", function (esperar)
     local m = motor.nuevo()
     local suelo = m.plataformas[1]
     local c
@@ -333,7 +333,7 @@ return function (t)
       if c.recogida then recogida = true; break end
     end
     esperar(recogida, "andando por el suelo se toca la moneda")
-    esperar(m.monedasRecogidas == 1, ("suma una: %d"):format(m.monedasRecogidas))
+    esperar(m.vidas == 4, "recogerla suma una vida")
 
     conGraficos(function (g)
       pintar.mundo(m)
@@ -348,11 +348,11 @@ return function (t)
     local vuelta = hacia.derecha and { izquierda = true } or { derecha = true }
     for _ = 1, 60 do m:actualizar(1 / 60, vuelta) end
     for _ = 1, 60 do m:actualizar(1 / 60, hacia) end
-    esperar(m.monedasRecogidas == 1, "seguir tocándola no suma otra vez")
+    esperar(m.vidas == 4, "seguir tocándola no suma otra vida")
     esperar(c.recogida, "sigue recogida")
   end)
 
-  t("R-10: cada plataforma suma su moneda al andar por ella", function (esperar)
+  t("R-81: andar por cada plataforma permite recoger su vida extra", function (esperar)
     local m = motor.nuevo()
     local j = m.jugador
     for i = 2, 3 do
@@ -363,19 +363,18 @@ return function (t)
       j.x, j.y, j.vx, j.vy = p.x, p.y - j.h, 0, 0
       m:actualizar(1 / 60, {})
       esperar(j.enSuelo, ("empieza de pie en la plataforma %d"):format(i - 1))
-      local antes = m.monedasRecogidas
+      local antes = m.vidas
       local recogida = false
       for _ = 1, 120 do
         m:actualizar(1 / 60, { derecha = true })
         if c.recogida then recogida = true; break end
       end
       esperar(recogida, ("andando por la plataforma %d se toca su moneda"):format(i - 1))
-      esperar(m.monedasRecogidas == antes + 1,
-        ("su moneda suma una: %d -> %d"):format(antes, m.monedasRecogidas))
+      esperar(antes and m.vidas == antes + 1, "su moneda suma una vida")
     end
   end)
 
-  t("R-10: caerse conserva las monedas; R repone todas y vuelve a cero", function (esperar)
+  t("R-81: caer gasta una vida, pero solo R repone las monedas", function (esperar)
     local m = motor.nuevo()
     for _ = 1, 200 do m:actualizar(1 / 60, {}) end
     local c = m.monedas[1]
@@ -384,14 +383,14 @@ return function (t)
       m:actualizar(1 / 60, hacia)
       if c.recogida then break end
     end
-    esperar(c.recogida and m.monedasRecogidas == 1, "se recogió una antes de reiniciar")
+    esperar(c.recogida and m.vidas == 4, "se recogió una vida extra antes de caer")
 
     local antes = {}
     for i, moneda in ipairs(m.monedas) do antes[i] = moneda.recogida end
     m.jugador.y = m.altoLogico + 300
     m:actualizar(1 / 60, {})
     esperar(m.jugador.y == m.inicio.y, "caerse devuelve al inicio")
-    esperar(m.monedasRecogidas == 1, "caerse no borra el marcador")
+    esperar(m.vidas == 3, "caerse descuenta una vida")
     for i, moneda in ipairs(m.monedas) do
       esperar(moneda.recogida == antes[i], "caerse no devuelve las monedas al nivel")
     end
@@ -402,7 +401,7 @@ return function (t)
     conGraficos(function (g)
       pintar.mundo(m)
       local hud = marcador(g)
-      esperar(hud and hud.texto == "Monedas: 0", "R muestra el marcador en cero")
+      esperar(hud and hud.texto == "Vidas: 3", "R devuelve el marcador a las tres iniciales")
       esperar(#monedasDibujadas(g, m) == 3, "R vuelve a mostrar las tres monedas")
     end)
     -- Repetir el recorrido por el suelo, sin caer sobre otra plataforma.
@@ -411,7 +410,39 @@ return function (t)
       m:actualizar(1 / 60, hacia)
       if c.recogida then break end
     end
-    esperar(c.recogida and m.monedasRecogidas == 1, "la moneda repuesta vuelve a sumar una")
+    esperar(c.recogida and m.vidas == 4, "la moneda repuesta vuelve a sumar una vida")
+  end)
+
+  t("R-81: ambos bordes permiten caer y al agotar las vidas hay que pulsar R", function (esperar)
+    for _, entrada in ipairs({ { izquierda = true }, { derecha = true } }) do
+      local m = motor.nuevo()
+      local j, suelo = m.jugador, m.plataformas[1]
+      for restantes = 2, 0, -1 do
+        j.x = entrada.derecha and suelo.x + suelo.w - j.w or suelo.x
+        for _ = 1, 120 do m:actualizar(1 / 60, {}) end
+        esperar(j.enSuelo, "el jugador empieza junto al borde del suelo")
+        local sinRecorte = true
+        for _ = 1, 300 do
+          m:actualizar(1 / 60, entrada)
+          sinRecorte = sinRecorte and j.y + j.h <= m.altoLogico
+          if m.vidas == restantes then break end
+        end
+        esperar(sinRecorte, "la caída termina antes de recortar al personaje")
+        esperar(m.vidas == restantes and j.x == m.inicio.x and j.y == m.inicio.y,
+          "caer por el hueco quita una sola vida y devuelve al inicio")
+      end
+      m:actualizar(1 / 60, { derecha = true, saltar = true })
+      esperar(m.vidas == 0 and j.x == m.inicio.x and j.y == m.inicio.y,
+        "con cero vidas no se juega ni se baja a números negativos")
+      conGraficos(function (g)
+        pintar.mundo(m)
+        local hud = marcador(g)
+        esperar(hud and hud.texto == "Vidas: 0 · R reinicia", "el cero indica cómo volver a jugar")
+      end)
+      m:reiniciar()
+      m:actualizar(1 / 60, { derecha = true })
+      esperar(m.vidas == 3 and j.x > m.inicio.x, "R recupera las vidas y permite volver a moverse")
+    end
   end)
 
   -- El fallo observado: al encoger la ventana a 350 px, el suelo seguía en
@@ -475,8 +506,8 @@ return function (t)
     local m = motor.nuevo(350, 250)
     local suelo, p1, p2 = m.plataformas[1], m.plataformas[2], m.plataformas[3]
     esperar(m.ancho == 350 and m.alto == 250, "la ventana conserva su tamaño físico")
-    esperar(suelo.x == 0 and suelo.y == 500 and suelo.w == 960,
-      "el suelo mide el mundo, no la ventana")
+    esperar(suelo.x == 48 and suelo.y == 500 and suelo.w == 864,
+      "el suelo y los huecos del mundo no dependen de la ventana")
     esperar(p1.x == 220 and p1.y == 410, "la primera plataforma no se mueve")
     esperar(p2.x == 480 and p2.y == 320 and p2.x + p2.w <= 960,
       "la segunda plataforma no se sale del mundo")
@@ -505,9 +536,9 @@ return function (t)
     end)
   end)
 
-  -- El marcador de R-10 va en píxeles de pantalla, por encima del panel (que
+  -- El marcador va en píxeles de pantalla, por encima del panel (que
   -- empieza en y=50) y fuera del aviso de recarga (que va en x=14, y=34).
-  t("R-10: el marcador se ve desde el principio, sin escalar y al redimensionar", function (esperar)
+  t("R-81: el marcador de vidas se ve desde el principio y al redimensionar", function (esperar)
     local m = motor.nuevo(960, 540)
     local x, y
     conGraficos(function (g)
@@ -515,7 +546,7 @@ return function (t)
       local hud = marcador(g)
       esperar(hud ~= nil, "desde el principio se pinta el marcador")
       if not hud then return end
-      esperar(hud.texto == "Monedas: 0", ("empieza a cero: %s"):format(hud.texto))
+      esperar(hud.texto == "Vidas: 3", ("empieza en tres vidas: %s"):format(hud.texto))
       esperar(hud.escala == 1, "sin la escala del mundo")
       esperar(hud.y > 24 and hud.y < 50, "en el carril de arriba, antes del panel")
       esperar(hud.x > 14, "fuera del aviso de recarga, que se pinta en x=14")
@@ -552,14 +583,14 @@ return function (t)
     for _ = 1, 200 do m:actualizar(1 / 60, {}) end
     for _ = 1, 600 do
       m:actualizar(1 / 60, { derecha = true })
-      if m.monedasRecogidas == 1 then break end
+      if m.vidas == 4 then break end
     end
     conGraficos(function (g)
       pintar.mundo(m)
       local hud = marcador(g)
       esperar(hud ~= nil, "el marcador sigue ahí después de recoger")
       if not hud then return end
-      esperar(hud.texto == "Monedas: 1", ("suma en el marcador: %s"):format(hud.texto))
+      esperar(hud.texto == "Vidas: 4", ("suma una vida en el marcador: %s"):format(hud.texto))
       esperar(hud.x == x and hud.y == y and hud.escala == 1, "no se mueve al sumar")
     end)
   end)

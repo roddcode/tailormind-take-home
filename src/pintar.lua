@@ -42,7 +42,8 @@ function pintar.mundo(m)
     "F5 recarga tu código · TAB esconde el panel · M silencia/reactiva", 14, 12)
   -- En píxeles de pantalla, al lado del aviso de recarga y antes del panel.
   -- Si no cabe, usa la franja libre de 12 px por encima de la ayuda.
-  local marcador = ("Monedas: %d"):format(m.monedasRecogidas)
+  local marcador = ("Vidas: %d"):format(m.vidas)
+  if m.vidas == 0 then marcador = marcador .. " · R reinicia" end
   local fuente = love.graphics.getFont()
   local ancho, alto = fuente:getWidth(marcador), fuente:getHeight()
   love.graphics.setColor(0.98, 0.82, 0.32)

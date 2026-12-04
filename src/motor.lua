@@ -22,7 +22,9 @@ local IMPULSO = 620          -- px/s al saltar
 -- El dibujo encaja el mapa en la ventana, así que encogerla no recorta nada.
 local ANCHO_MUNDO = 960
 local ALTO_MUNDO = 540
+local HUECO_BORDE = 48
 local LADO_MONEDA = 16
+local VIDAS_INICIALES = 3
 
 --- Un mundo nuevo, con su suelo y sus plataformas.
 function motor.nuevo(ancho, alto)
@@ -31,7 +33,7 @@ function motor.nuevo(ancho, alto)
   m.anchoLogico, m.altoLogico = ANCHO_MUNDO, ALTO_MUNDO
   m.jugador = { x = 80, y = 100, vx = 0, vy = 0, w = 28, h = 36, enSuelo = false }
   m.plataformas = {
-    { x = 0,   y = m.altoLogico - 40, w = m.anchoLogico, h = 40 },   -- el suelo
+    { x = HUECO_BORDE, y = m.altoLogico - 40, w = m.anchoLogico - 2 * HUECO_BORDE, h = 40 },
     -- Cada escalón sube 90 px: el salto llega a unos 107 (IMPULSO² / 2·GRAVEDAD_SUBIDA),
     -- así que con más de eso la plataforma se ve pero no se alcanza.
     { x = 220, y = m.altoLogico - 130, w = 180, h = 18 },
@@ -45,7 +47,7 @@ function motor.nuevo(ancho, alto)
     { x = 300, y = m.plataformas[2].y - LADO_MONEDA, w = LADO_MONEDA, h = LADO_MONEDA, recogida = false },
     { x = 570, y = m.plataformas[3].y - LADO_MONEDA, w = LADO_MONEDA, h = LADO_MONEDA, recogida = false },
   }
-  m.monedasRecogidas = 0
+  m.vidas = VIDAS_INICIALES
   return m
 end
 
@@ -63,6 +65,7 @@ function motor:actualizar(dt, entrada)
   local j = self.jugador
   entrada = entrada or {}
   self.eventoSonido = nil
+  if self.vidas == 0 then return self end
 
   j.vx = 0
   if entrada.izquierda then j.vx = -VELOCIDAD end
@@ -104,17 +107,17 @@ function motor:actualizar(dt, entrada)
   if j.x < 0 then j.x = 0 end
   if j.x + j.w > self.anchoLogico then j.x = self.anchoLogico - j.w end
 
-  -- Una sola pasada por las monedas, después de resolver las colisiones: la que
-  -- se toca queda marcada y suma una; ya recogida no puede volver a contar.
+  -- Cada moneda se recoge una vez y da una vida extra.
   for _, c in ipairs(self.monedas) do
     if not c.recogida and solapan(j, c) then
       c.recogida = true
-      self.monedasRecogidas = self.monedasRecogidas + 1
+      self.vidas = self.vidas + 1
     end
   end
 
-  -- Caer devuelve al inicio sin perder lo recogido.
-  if j.y > self.altoLogico + 200 then
+  -- La caída cuesta una vida antes de que el personaje salga de la pantalla.
+  if j.y + j.h >= self.altoLogico then
+    self.vidas = self.vidas - 1
     recolocar(self)
     self.eventoSonido = "muerte"
   end
@@ -126,7 +129,7 @@ function motor:reiniciar()
   recolocar(self)
   self.eventoSonido = nil
   for _, c in ipairs(self.monedas) do c.recogida = false end
-  self.monedasRecogidas = 0
+  self.vidas = VIDAS_INICIALES
 end
 
 return motor
