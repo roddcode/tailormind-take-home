@@ -25,6 +25,9 @@ Formato libre; el contenido importa más que la forma.
 - *R-17 no fija una duración: tomo hasta 0,60 s para un salto desde suelo
   llano. Mantengo el impulso inmediato y aumento la gravedad al caer, sin
   cambiar el mapa ni la velocidad horizontal.*
+- *R-23 es condicional: como el juego no tiene doble salto, no agrego esa
+  mecánica. Compruebo que salir caminando de una plataforma y pulsar salto en
+  el aire no altera la caída.*
 
 ## Lo que dejé fuera, y por qué
 

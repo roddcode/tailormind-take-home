@@ -136,6 +136,29 @@ return function (t)
     esperar(m.jugador.vy > vy, "en el aire, saltar otra vez no hace nada")
   end)
 
+  t("R-23: al salir caminando de una plataforma, saltar no cambia la caída", function (esperar)
+    local function caida(saltar)
+      local dt = 1 / 60
+      local m = motor.nuevo()
+      local p, j = m.plataformas[2], m.jugador
+      j.x, j.y = p.x + p.w - j.w, p.y - j.h
+      m:actualizar(dt, {})
+      esperar(j.enSuelo, "el jugador empieza sobre la plataforma")
+      for _ = 1, 30 do
+        m:actualizar(dt, { derecha = true })
+        if not j.enSuelo then break end
+      end
+      esperar(j.x >= p.x + p.w and not j.enSuelo and j.vy > 0,
+        "salió caminando y está cayendo sin haber saltado")
+      m:actualizar(dt, { saltar = saltar })
+      return j.y, j.vy
+    end
+
+    local yControl, vyControl = caida(false)
+    local y, vy = caida(true)
+    esperar(y == yControl and vy == vyControl, "pulsar salto en el aire no da impulso")
+  end)
+
   t("R-17: el salto responde al primer paso y vuelve al suelo en 0,60 s", function (esperar)
     for _, dt in ipairs({ 1 / 60, 1 / 30 }) do
       local m = motor.nuevo()
