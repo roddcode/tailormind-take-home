@@ -5,6 +5,16 @@ local pintar = {}
 function pintar.mundo(m)
   love.graphics.clear(0.07, 0.08, 0.11)
 
+  -- El mundo mide siempre 960x540; la ventana, no. Se encaja entero y centrado,
+  -- así encogerla no deja al jugador ni al suelo fuera de la pantalla. El
+  -- push/pop se lleva la transformación antes de la ayuda: ella y el panel del
+  -- reto se pintan en píxeles de pantalla, sin escalar.
+  love.graphics.push()
+  local escala = math.min(m.ancho / m.anchoLogico, m.alto / m.altoLogico)
+  love.graphics.translate((m.ancho - m.anchoLogico * escala) / 2,
+                          (m.alto - m.altoLogico * escala) / 2)
+  love.graphics.scale(escala)
+
   love.graphics.setColor(0.18, 0.21, 0.27)
   for _, p in ipairs(m.plataformas) do
     love.graphics.rectangle("fill", p.x, p.y, p.w, p.h, 3)
@@ -13,6 +23,8 @@ function pintar.mundo(m)
   local j = m.jugador
   love.graphics.setColor(0.31, 0.61, 0.98)
   love.graphics.rectangle("fill", j.x, j.y, j.w, j.h, 4)
+
+  love.graphics.pop()
 
   love.graphics.setColor(0.55, 0.6, 0.7)
   love.graphics.print(

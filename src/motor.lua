@@ -16,17 +16,24 @@ local GRAVEDAD = 1800      -- px/s²
 local VELOCIDAD = 260      -- px/s en horizontal
 local IMPULSO = 620        -- px/s al saltar
 
+-- El mundo mide siempre lo mismo; la ventana no. `m.ancho` y `m.alto` son el
+-- tamaño físico de la ventana, y `m.anchoLogico` y `m.altoLogico` el del mapa.
+-- El dibujo encaja el mapa en la ventana, así que encogerla no recorta nada.
+local ANCHO_MUNDO = 960
+local ALTO_MUNDO = 540
+
 --- Un mundo nuevo, con su suelo y sus plataformas.
 function motor.nuevo(ancho, alto)
   local m = setmetatable({}, motor)
-  m.ancho, m.alto = ancho or 960, alto or 540
+  m.ancho, m.alto = ancho or ANCHO_MUNDO, alto or ALTO_MUNDO
+  m.anchoLogico, m.altoLogico = ANCHO_MUNDO, ALTO_MUNDO
   m.jugador = { x = 80, y = 100, vx = 0, vy = 0, w = 28, h = 36, enSuelo = false }
   m.plataformas = {
-    { x = 0,   y = m.alto - 40, w = m.ancho, h = 40 },   -- el suelo
+    { x = 0,   y = m.altoLogico - 40, w = m.anchoLogico, h = 40 },   -- el suelo
     -- Cada escalón sube 90 px: el salto llega a unos 107 (IMPULSO² / 2·GRAVEDAD),
     -- así que con más de eso la plataforma se ve pero no se alcanza.
-    { x = 220, y = m.alto - 130, w = 180, h = 18 },
-    { x = 480, y = m.alto - 220, w = 200, h = 18 },
+    { x = 220, y = m.altoLogico - 130, w = 180, h = 18 },
+    { x = 480, y = m.altoLogico - 220, w = 200, h = 18 },
   }
   m.inicio = { x = m.jugador.x, y = m.jugador.y }
   return m
@@ -75,12 +82,12 @@ function motor:actualizar(dt, entrada)
     end
   end
 
-  -- No se sale por los lados.
+  -- No se sale por los lados del mundo, aunque la ventana sea más pequeña.
   if j.x < 0 then j.x = 0 end
-  if j.x + j.w > self.ancho then j.x = self.ancho - j.w end
+  if j.x + j.w > self.anchoLogico then j.x = self.anchoLogico - j.w end
 
   -- Si se cae del mundo, vuelve a empezar.
-  if j.y > self.alto + 200 then self:reiniciar() end
+  if j.y > self.altoLogico + 200 then self:reiniciar() end
 
   return self
 end
