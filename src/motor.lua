@@ -62,6 +62,7 @@ end
 function motor:actualizar(dt, entrada)
   local j = self.jugador
   entrada = entrada or {}
+  self.eventoSonido = nil
 
   j.vx = 0
   if entrada.izquierda then j.vx = -VELOCIDAD end
@@ -69,6 +70,7 @@ function motor:actualizar(dt, entrada)
   if entrada.saltar and j.enSuelo then
     j.vy = -IMPULSO
     j.enSuelo = false
+    self.eventoSonido = "salto"
   end
 
   local gravedad = j.vy < 0 and GRAVEDAD_SUBIDA or GRAVEDAD_CAIDA
@@ -112,13 +114,17 @@ function motor:actualizar(dt, entrada)
   end
 
   -- Caer devuelve al inicio sin perder lo recogido.
-  if j.y > self.altoLogico + 200 then recolocar(self) end
+  if j.y > self.altoLogico + 200 then
+    recolocar(self)
+    self.eventoSonido = "muerte"
+  end
 
   return self
 end
 
 function motor:reiniciar()
   recolocar(self)
+  self.eventoSonido = nil
   for _, c in ipairs(self.monedas) do c.recogida = false end
   self.monedasRecogidas = 0
 end

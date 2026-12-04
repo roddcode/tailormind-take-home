@@ -136,6 +136,64 @@ return function (t)
     esperar(m.jugador.vy > vy, "en el aire, saltar otra vez no hace nada")
   end)
 
+  t("R-51: salto y muerte suenan distinto; M silencia hasta volver a pulsarla", function (esperar)
+    local audioReal, tecladoReal = love.audio, love.keyboard
+    local tocados, activas, pulsada = {}, {}, false
+    love.audio = { newSource = function (datos)
+      local fuente = {}
+      function fuente:play()
+        tocados[#tocados + 1] = datos:getSampleCount()
+        activas[self] = true
+      end
+      function fuente:stop() activas[self] = nil end
+      return fuente
+    end }
+    love.keyboard = { isDown = function (tecla) return tecla == "m" and pulsada end }
+
+    local ok, err = pcall(function ()
+      conGraficos(function ()
+        local m = motor.nuevo()
+        local function morir()
+          m.jugador.y, m.jugador.vy = m.altoLogico + 201, 0
+          m:actualizar(1 / 60, {})
+          pintar.mundo(m)
+        end
+        for _ = 1, 120 do m:actualizar(1 / 60, {}) end
+        pintar.mundo(m)
+        esperar(#tocados == 0, "no suena antes de saltar")
+        m:actualizar(1 / 60, { saltar = true })
+        pintar.mundo(m)
+        pintar.mundo(m)
+        esperar(#tocados == 1, "el salto suena una vez, no en cada dibujo")
+        m:actualizar(1 / 60, { saltar = true })
+        pintar.mundo(m)
+        esperar(#tocados == 1, "el intento de saltar en el aire no suena")
+        morir()
+        esperar(#tocados == 2 and tocados[2] ~= tocados[1], "morir suena distinto al salto")
+
+        pulsada = true
+        pintar.mundo(m)
+        esperar(next(activas) == nil, "M también corta los sonidos en curso")
+        morir()
+        pulsada = false
+        pintar.mundo(m)
+        esperar(#tocados == 2, "mantener M no reactiva ni encola el sonido de muerte")
+        pulsada = true
+        pintar.mundo(m)
+        pulsada = false
+        for _ = 1, 120 do m:actualizar(1 / 60, {}) end
+        m:actualizar(1 / 60, { saltar = true })
+        pintar.mundo(m)
+        esperar(#tocados == 3 and tocados[3] == tocados[1], "una segunda pulsación habilita el salto")
+        m:reiniciar()
+        pintar.mundo(m)
+        esperar(#tocados == 3, "reiniciar con R no cuenta como morir")
+      end)
+    end)
+    love.audio, love.keyboard = audioReal, tecladoReal
+    if not ok then error(err, 0) end
+  end)
+
   t("R-23: al salir caminando de una plataforma, saltar no cambia la caída", function (esperar)
     local function caida(saltar)
       local dt = 1 / 60

@@ -28,6 +28,9 @@ Formato libre; el contenido importa más que la forma.
 - *R-23 es condicional: como el juego no tiene doble salto, no agrego esa
   mecánica. Compruebo que salir caminando de una plataforma y pulsar salto en
   el aire no altera la caída.*
+- *R-51 no fija la tecla ni los sonidos: uso M para silenciar y reactivar los
+  dos tonos. Solo suenan un salto efectivo y una muerte por caída; R no es
+  una muerte.*
 
 ## Lo que dejé fuera, y por qué
 

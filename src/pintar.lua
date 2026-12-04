@@ -1,5 +1,6 @@
 -- Lo que se ve. Nada de lógica aquí: si una decisión del juego acaba en este
 -- fichero, deja de poder probarse sin abrir una ventana.
+local sonido = require("src.sonido")
 local pintar = {}
 
 function pintar.mundo(m)
@@ -38,7 +39,7 @@ function pintar.mundo(m)
   love.graphics.setColor(0.55, 0.6, 0.7)
   love.graphics.print(
     "flechas o A/D · espacio salta · R reinicia · C copia · E entrega ya · " ..
-    "F5 recarga tu código · TAB esconde el panel", 14, 12)
+    "F5 recarga tu código · TAB esconde el panel · M silencia/reactiva", 14, 12)
   -- En píxeles de pantalla, al lado del aviso de recarga y antes del panel.
   -- Si no cabe, usa la franja libre de 12 px por encima de la ayuda.
   local marcador = ("Monedas: %d"):format(m.monedasRecogidas)
@@ -52,6 +53,7 @@ function pintar.mundo(m)
     love.graphics.print(marcador, 0, 0, 0, escalaMarcador)
   end
   love.graphics.setColor(1, 1, 1)
+  sonido.actualizar(m)
 end
 
 -- Cuánto está bajada la lista de requisitos, y cuánto se puede bajar.
