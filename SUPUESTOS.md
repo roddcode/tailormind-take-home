@@ -43,6 +43,9 @@ más que entregarlo a medias.
 
 - (ejemplo) *R-70, multijugador a pantalla partida: no cabe en el tiempo que
   queda y tocaría el bucle entero. Prefiero entregar lo demás funcionando.*
+- *R-93 queda fuera: 1–9 ya copia las consignas del panel oficial y el juego
+  tiene un solo nivel. Mantengo los atajos del reto en vez de cambiarlos o
+  agregar nueve niveles solo para habilitar el selector.*
 
 ## Lo que me dio la IA y no verifiqué
 
