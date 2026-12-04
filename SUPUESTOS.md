@@ -12,6 +12,17 @@ Formato libre; el contenido importa más que la forma.
   parte. Asumo que se refiere a no reproducir sonidos, lo implemento así y lo
   dejo dicho aquí.*
 
+- *R-10 no dice cuántas monedas ni dónde van. Asumo tres, quietas y alcanzables
+  al andar o al aterrizar: una en el suelo y una encima de cada plataforma.
+  Tocarlas las recoge, las quita del dibujo y suma exactamente una; seguir en
+  contacto no vuelve a sumar.*
+- *R-10 pide que el marcador se vea siempre. Asumo que basta con `Monedas: N`
+  en píxeles de pantalla (fuera del panel y del escalado del mundo), visible
+  desde el arranque y al redimensionar o esconder el panel con TAB.*
+- *Para R-10, caerse solo recoloca al jugador y conserva lo recogido. R repone
+  todas las monedas y pone el marcador a cero. F5 también repone las monedas y
+  el marcador porque vuelve a crear el mundo con `motor.nuevo`.*
+
 ## Lo que dejé fuera, y por qué
 
 Lo mismo, para lo que no hiciste. Dejar algo fuera con el motivo escrito puntúa

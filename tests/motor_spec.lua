@@ -33,10 +33,17 @@ local function conGraficos(cuerpo)
       w = w * g.escala, h = h * g.escala, escala = g.escala,
     }
   end
-  function g.print(texto, x, y)
+  local fuente = {
+    getWidth = function (_, texto) return #texto * 7 end,
+    getHeight = function () return 14 end,
+  }
+  function g.getFont() return fuente end
+  function g.print(texto, x, y, _, sx)
+    local escala = g.escala * (sx or 1)
     g.textos[#g.textos + 1] = {
       texto = texto, x = x * g.escala + g.tx, y = y * g.escala + g.ty,
-      escala = g.escala,
+      w = fuente:getWidth(texto) * escala, h = fuente:getHeight() * escala,
+      escala = escala,
     }
   end
   love.graphics = g
@@ -49,6 +56,56 @@ end
 local function dentroDe(r, ancho, alto)
   return r.x >= -0.5 and r.y >= -0.5 and
     r.x + r.w <= ancho + 0.5 and r.y + r.h <= alto + 0.5
+end
+
+-- Las monedas también son rectángulos. Para juzgar el encaje se eligen el
+-- suelo, las dos plataformas y el jugador por su tamaño lógico; las monedas se
+-- miran aparte.
+local function objetosDelMundo(g, m)
+  local suelo, plataformas, jugador = nil, {}, nil
+  for _, r in ipairs(g.rects) do
+    local esPlataforma = false
+    for _, p in ipairs(m.plataformas) do
+      if r.lx == p.x and r.ly == p.y and r.lw == p.w and r.lh == p.h then
+        esPlataforma = true
+        if p == m.plataformas[1] then suelo = r else plataformas[#plataformas + 1] = r end
+        break
+      end
+    end
+    if not esPlataforma and r.lw == m.jugador.w and r.lh == m.jugador.h then
+      jugador = r
+    end
+  end
+  return suelo, plataformas, jugador
+end
+
+-- Las monedas que `pintar.mundo` ha dibujado de verdad, buscadas por su sitio
+-- lógico. Una recogida no debe aparecer.
+local function monedasDibujadas(g, m)
+  local dibujadas = {}
+  for _, c in ipairs(m.monedas) do
+    for _, r in ipairs(g.rects) do
+      if r.lx == c.x and r.ly == c.y and r.lw == c.w and r.lh == c.h then
+        dibujadas[#dibujadas + 1] = c
+        break
+      end
+    end
+  end
+  return dibujadas
+end
+
+-- La moneda que descansa encima de la plataforma `p`, si la hay.
+local function monedaEncima(m, p)
+  for _, c in ipairs(m.monedas) do
+    if c.y + c.h == p.y and c.x >= p.x and c.x + c.w <= p.x + p.w then return c end
+  end
+end
+
+-- El texto del marcador, tal y como lo pinta `pintar.mundo`.
+local function marcador(g)
+  for _, t in ipairs(g.textos) do
+    if t.texto:match("^Monedas: %d+$") then return t end
+  end
 end
 
 return function (t)
@@ -127,6 +184,133 @@ return function (t)
     esperar(llego, "un salto hacia la derecha tendría que dejarlo encima")
   end)
 
+  -- R-10: una moneda en el suelo y una encima de cada plataforma.
+  t("R-10: el nivel reparte una moneda por plataforma y ninguna empieza recogida", function (esperar)
+    local m = motor.nuevo()
+    esperar(#m.monedas == 3, ("se reparten tres monedas: %d"):format(#m.monedas))
+    esperar(m.monedasRecogidas == 0, "el marcador empieza a cero")
+    for _, c in ipairs(m.monedas) do
+      esperar(not c.recogida, "ninguna empieza recogida")
+    end
+    for _, p in ipairs(m.plataformas) do
+      local n = 0
+      for _, c in ipairs(m.monedas) do
+        if c.y + c.h == p.y and c.x >= p.x and c.x + c.w <= p.x + p.w then n = n + 1 end
+      end
+      esperar(n == 1, ("la plataforma de y=%d tiene %d moneda(s)"):format(p.y, n))
+    end
+    -- El jugador cae donde empieza: no hay ninguna debajo ni encima de él.
+    for _ = 1, 200 do m:actualizar(1 / 60, {}) end
+    esperar(m.monedasRecogidas == 0, "caer al suelo no recoge ninguna")
+    for _, c in ipairs(m.monedas) do
+      esperar(not c.recogida, "ninguna se recoge sola")
+    end
+  end)
+
+  t("R-10: tocar una moneda suma una, la quita y no vuelve a sumar", function (esperar)
+    local m = motor.nuevo()
+    local suelo = m.plataformas[1]
+    local c
+    for _, moneda in ipairs(m.monedas) do
+      if moneda.y + moneda.h == suelo.y then c = moneda end
+    end
+    esperar(c ~= nil, "hay una moneda en el suelo")
+    if not c then return end
+
+    for _ = 1, 200 do m:actualizar(1 / 60, {}) end
+    conGraficos(function (g)
+      pintar.mundo(m)
+      esperar(#monedasDibujadas(g, m) == #m.monedas, "se pintan las tres monedas")
+    end)
+
+    local hacia = c.x > m.jugador.x and { derecha = true } or { izquierda = true }
+    local recogida = false
+    for _ = 1, 600 do
+      m:actualizar(1 / 60, hacia)
+      if c.recogida then recogida = true; break end
+    end
+    esperar(recogida, "andando por el suelo se toca la moneda")
+    esperar(m.monedasRecogidas == 1, ("suma una: %d"):format(m.monedasRecogidas))
+
+    conGraficos(function (g)
+      pintar.mundo(m)
+      local dibujadas = monedasDibujadas(g, m)
+      esperar(#dibujadas == #m.monedas - 1, "la recogida deja de pintarse")
+      for _, d in ipairs(dibujadas) do
+        esperar(d ~= c, "la que se recogió no se vuelve a pintar")
+      end
+    end)
+
+    -- Volver a pasar por encima no la resucita ni suma otra vez.
+    local vuelta = hacia.derecha and { izquierda = true } or { derecha = true }
+    for _ = 1, 60 do m:actualizar(1 / 60, vuelta) end
+    for _ = 1, 60 do m:actualizar(1 / 60, hacia) end
+    esperar(m.monedasRecogidas == 1, "seguir tocándola no suma otra vez")
+    esperar(c.recogida, "sigue recogida")
+  end)
+
+  t("R-10: cada plataforma suma su moneda al andar por ella", function (esperar)
+    local m = motor.nuevo()
+    local j = m.jugador
+    for i = 2, 3 do
+      local p = m.plataformas[i]
+      local c = monedaEncima(m, p)
+      esperar(c ~= nil, ("la plataforma %d tiene moneda"):format(i - 1))
+      if not c then return end
+      j.x, j.y, j.vx, j.vy = p.x, p.y - j.h, 0, 0
+      m:actualizar(1 / 60, {})
+      esperar(j.enSuelo, ("empieza de pie en la plataforma %d"):format(i - 1))
+      local antes = m.monedasRecogidas
+      local recogida = false
+      for _ = 1, 120 do
+        m:actualizar(1 / 60, { derecha = true })
+        if c.recogida then recogida = true; break end
+      end
+      esperar(recogida, ("andando por la plataforma %d se toca su moneda"):format(i - 1))
+      esperar(m.monedasRecogidas == antes + 1,
+        ("su moneda suma una: %d -> %d"):format(antes, m.monedasRecogidas))
+    end
+  end)
+
+  t("R-10: caerse conserva las monedas; R repone todas y vuelve a cero", function (esperar)
+    local m = motor.nuevo()
+    for _ = 1, 200 do m:actualizar(1 / 60, {}) end
+    local c = m.monedas[1]
+    local hacia = c.x > m.jugador.x and { derecha = true } or { izquierda = true }
+    for _ = 1, 600 do
+      m:actualizar(1 / 60, hacia)
+      if c.recogida then break end
+    end
+    esperar(c.recogida and m.monedasRecogidas == 1, "se recogió una antes de reiniciar")
+
+    local antes = {}
+    for i, moneda in ipairs(m.monedas) do antes[i] = moneda.recogida end
+    m.jugador.y = m.altoLogico + 300
+    m:actualizar(1 / 60, {})
+    esperar(m.jugador.y == m.inicio.y, "caerse devuelve al inicio")
+    esperar(m.monedasRecogidas == 1, "caerse no borra el marcador")
+    for i, moneda in ipairs(m.monedas) do
+      esperar(moneda.recogida == antes[i], "caerse no devuelve las monedas al nivel")
+    end
+
+    m:actualizar(1 / 60, hacia)
+    m:reiniciar()
+    esperar(m.jugador.x == m.inicio.x and m.jugador.y == m.inicio.y, "R devuelve al inicio")
+    conGraficos(function (g)
+      pintar.mundo(m)
+      local hud = marcador(g)
+      esperar(hud and hud.texto == "Monedas: 0", "R muestra el marcador en cero")
+      esperar(#monedasDibujadas(g, m) == 3, "R vuelve a mostrar las tres monedas")
+    end)
+    -- Repetir el recorrido por el suelo, sin caer sobre otra plataforma.
+    for _ = 1, 200 do m:actualizar(1 / 60, {}) end
+    for _ = 1, 600 do
+      m:actualizar(1 / 60, hacia)
+      if c.recogida then break end
+    end
+    esperar(c.recogida and m.monedasRecogidas == 1, "la moneda repuesta vuelve a sumar una")
+  end)
+
   -- El fallo observado: al encoger la ventana a 350 px, el suelo seguía en
   -- y=500 y el jugador, apoyado en y=464, se quedaba fuera de la pantalla.
   t("al encoger la ventana, el mundo entero sigue dentro de la pantalla", function (esperar)
@@ -137,7 +321,10 @@ return function (t)
     -- Así se ve a 960x540, que es como estaba antes de redimensionar.
     conGraficos(function (g)
       pintar.mundo(m)
-      esperar(#g.rects == 4, "se pintan suelo, dos plataformas y jugador")
+      local suelo, plataformas, jugador = objetosDelMundo(g, m)
+      esperar(suelo ~= nil, "se pinta el suelo")
+      esperar(#plataformas == 2, "se pintan las dos plataformas")
+      esperar(jugador ~= nil, "se pinta el jugador")
       for _, r in ipairs(g.rects) do
         esperar(dentroDe(r, 960, 540),
           ("a 960x540 algo se sale: x=%.1f y=%.1f"):format(r.x, r.y))
@@ -212,6 +399,65 @@ return function (t)
       end
       esperar(g.rects[1] and g.rects[1].escala < 1,
         "el mundo sí se encoge para caber en la ventana")
+    end)
+  end)
+
+  -- El marcador de R-10 va en píxeles de pantalla, por encima del panel (que
+  -- empieza en y=50) y fuera del aviso de recarga (que va en x=14, y=34).
+  t("R-10: el marcador se ve desde el principio, sin escalar y al redimensionar", function (esperar)
+    local m = motor.nuevo(960, 540)
+    local x, y
+    conGraficos(function (g)
+      pintar.mundo(m)
+      local hud = marcador(g)
+      esperar(hud ~= nil, "desde el principio se pinta el marcador")
+      if not hud then return end
+      esperar(hud.texto == "Monedas: 0", ("empieza a cero: %s"):format(hud.texto))
+      esperar(hud.escala == 1, "sin la escala del mundo")
+      esperar(hud.y > 24 and hud.y < 50, "en el carril de arriba, antes del panel")
+      esperar(hud.x > 14, "fuera del aviso de recarga, que se pinta en x=14")
+      x, y = hud.x, hud.y
+    end)
+
+    -- `main.lua` solo cambia estas dos medidas al redimensionar, y TAB solo
+    -- esconde el panel: el marcador no depende de ninguna de las dos cosas.
+    m.ancho, m.alto = 350, 350
+    conGraficos(function (g)
+      pintar.mundo(m)
+      local hud = marcador(g)
+      esperar(hud ~= nil, "sigue pintándose en una ventana pequeña")
+      if not hud then return end
+      esperar(hud.x == x and hud.y == y, "no se mueve ni se encoge al redimensionar")
+      esperar(hud.escala == 1, "sigue en píxeles de pantalla")
+      esperar(dentroDe(hud, 350, 350), "el texto completo cabe en la ventana pequeña")
+    end)
+
+    for _, vista in ipairs({ { 120, 350 }, { 60, 40 } }) do
+      m.ancho, m.alto = vista[1], vista[2]
+      conGraficos(function (g)
+        pintar.mundo(m)
+        local hud = marcador(g)
+        esperar(hud and dentroDe(hud, m.ancho, m.alto),
+          ("el marcador completo cabe a %dx%d"):format(m.ancho, m.alto))
+        esperar(hud and hud.y + hud.h <= g.textos[1].y,
+          "el marcador de la ventana angosta no pisa la ayuda")
+      end)
+    end
+    m.ancho, m.alto = 350, 350
+
+    -- Recoger una moneda cambia el número, no la posición.
+    for _ = 1, 200 do m:actualizar(1 / 60, {}) end
+    for _ = 1, 600 do
+      m:actualizar(1 / 60, { derecha = true })
+      if m.monedasRecogidas == 1 then break end
+    end
+    conGraficos(function (g)
+      pintar.mundo(m)
+      local hud = marcador(g)
+      esperar(hud ~= nil, "el marcador sigue ahí después de recoger")
+      if not hud then return end
+      esperar(hud.texto == "Monedas: 1", ("suma en el marcador: %s"):format(hud.texto))
+      esperar(hud.x == x and hud.y == y and hud.escala == 1, "no se mueve al sumar")
     end)
   end)
 end

@@ -21,6 +21,7 @@ local IMPULSO = 620        -- px/s al saltar
 -- El dibujo encaja el mapa en la ventana, así que encogerla no recorta nada.
 local ANCHO_MUNDO = 960
 local ALTO_MUNDO = 540
+local LADO_MONEDA = 16
 
 --- Un mundo nuevo, con su suelo y sus plataformas.
 function motor.nuevo(ancho, alto)
@@ -36,11 +37,24 @@ function motor.nuevo(ancho, alto)
     { x = 480, y = m.altoLogico - 220, w = 200, h = 18 },
   }
   m.inicio = { x = m.jugador.x, y = m.jugador.y }
+
+  -- Tres monedas quietas: una en el suelo y una encima de cada plataforma.
+  m.monedas = {
+    { x = 700, y = m.plataformas[1].y - LADO_MONEDA, w = LADO_MONEDA, h = LADO_MONEDA, recogida = false },
+    { x = 300, y = m.plataformas[2].y - LADO_MONEDA, w = LADO_MONEDA, h = LADO_MONEDA, recogida = false },
+    { x = 570, y = m.plataformas[3].y - LADO_MONEDA, w = LADO_MONEDA, h = LADO_MONEDA, recogida = false },
+  }
+  m.monedasRecogidas = 0
   return m
 end
 
 local function solapan(a, b)
   return a.x < b.x + b.w and b.x < a.x + a.w and a.y < b.y + b.h and b.y < a.y + a.h
+end
+
+local function recolocar(m)
+  local j = m.jugador
+  j.x, j.y, j.vx, j.vy, j.enSuelo = m.inicio.x, m.inicio.y, 0, 0, false
 end
 
 --- Un paso de simulación. `entrada` es { izquierda, derecha, saltar }.
@@ -86,15 +100,25 @@ function motor:actualizar(dt, entrada)
   if j.x < 0 then j.x = 0 end
   if j.x + j.w > self.anchoLogico then j.x = self.anchoLogico - j.w end
 
-  -- Si se cae del mundo, vuelve a empezar.
-  if j.y > self.altoLogico + 200 then self:reiniciar() end
+  -- Una sola pasada por las monedas, después de resolver las colisiones: la que
+  -- se toca queda marcada y suma una; ya recogida no puede volver a contar.
+  for _, c in ipairs(self.monedas) do
+    if not c.recogida and solapan(j, c) then
+      c.recogida = true
+      self.monedasRecogidas = self.monedasRecogidas + 1
+    end
+  end
+
+  -- Caer devuelve al inicio sin perder lo recogido.
+  if j.y > self.altoLogico + 200 then recolocar(self) end
 
   return self
 end
 
 function motor:reiniciar()
-  local j = self.jugador
-  j.x, j.y, j.vx, j.vy, j.enSuelo = self.inicio.x, self.inicio.y, 0, 0, false
+  recolocar(self)
+  for _, c in ipairs(self.monedas) do c.recogida = false end
+  self.monedasRecogidas = 0
 end
 
 return motor

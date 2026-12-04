@@ -20,6 +20,15 @@ function pintar.mundo(m)
     love.graphics.rectangle("fill", p.x, p.y, p.w, p.h, 3)
   end
 
+  -- Las monedas van dentro del encaje del mundo, como el suelo y el jugador. La
+  -- que ya se recogió no se pinta.
+  love.graphics.setColor(0.98, 0.82, 0.32)
+  for _, c in ipairs(m.monedas) do
+    if not c.recogida then
+      love.graphics.rectangle("fill", c.x, c.y, c.w, c.h, 4)
+    end
+  end
+
   local j = m.jugador
   love.graphics.setColor(0.31, 0.61, 0.98)
   love.graphics.rectangle("fill", j.x, j.y, j.w, j.h, 4)
@@ -30,6 +39,18 @@ function pintar.mundo(m)
   love.graphics.print(
     "flechas o A/D · espacio salta · R reinicia · C copia · E entrega ya · " ..
     "F5 recarga tu código · TAB esconde el panel", 14, 12)
+  -- En píxeles de pantalla, al lado del aviso de recarga y antes del panel.
+  -- Si no cabe, usa la franja libre de 12 px por encima de la ayuda.
+  local marcador = ("Monedas: %d"):format(m.monedasRecogidas)
+  local fuente = love.graphics.getFont()
+  local ancho, alto = fuente:getWidth(marcador), fuente:getHeight()
+  love.graphics.setColor(0.98, 0.82, 0.32)
+  if m.ancho >= 100 + ancho and m.alto >= 34 + alto then
+    love.graphics.print(marcador, 100, 34)
+  else
+    local escalaMarcador = math.min(1, m.ancho / ancho, math.min(m.alto, 12) / alto)
+    love.graphics.print(marcador, 0, 0, 0, escalaMarcador)
+  end
   love.graphics.setColor(1, 1, 1)
 end
 
