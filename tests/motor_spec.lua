@@ -136,6 +136,26 @@ return function (t)
     esperar(m.jugador.vy > vy, "en el aire, saltar otra vez no hace nada")
   end)
 
+  t("R-17: el salto responde al primer paso y vuelve al suelo en 0,60 s", function (esperar)
+    for _, dt in ipairs({ 1 / 60, 1 / 30 }) do
+      local m = motor.nuevo()
+      for _ = 1, 120 do m:actualizar(dt, {}) end
+      local j = m.jugador
+      local suelo = j.y
+      m:actualizar(dt, { saltar = true })
+      esperar(j.y < suelo, "sube en el mismo paso en que se pide el salto")
+      local cima, pasos = j.y, 1
+      while not j.enSuelo and pasos * dt < 1 do
+        m:actualizar(dt, {})
+        cima, pasos = math.min(cima, j.y), pasos + 1
+      end
+      esperar(j.enSuelo and pasos * dt <= 0.60,
+        ("duración con dt=%.4f: %.3f s"):format(dt, pasos * dt))
+      esperar(suelo - cima >= 90 and suelo - cima <= 108,
+        ("conserva la altura útil con dt=%.4f: %.1f px"):format(dt, suelo - cima))
+    end
+  end)
+
   t("no se sale por los lados", function (esperar)
     local m = motor.nuevo()
     for _ = 1, 600 do m:actualizar(1 / 60, { izquierda = true }) end
@@ -168,20 +188,22 @@ return function (t)
   end)
 
   t("desde la primera plataforma se sube a la segunda", function (esperar)
-    local m = motor.nuevo()
-    local p1, p2 = m.plataformas[2], m.plataformas[3]
-    local j = m.jugador
-    -- Colocado en el borde derecho de la primera, ya apoyado.
-    j.x, j.y, j.vy = p1.x + p1.w - j.w, p1.y - j.h, 0
-    m:actualizar(1 / 60, {})
-    esperar(sobre(m, p1), "empieza apoyado en la primera")
-    local llego = false
-    m:actualizar(1 / 60, { derecha = true, saltar = true })
-    for _ = 1, 120 do
-      m:actualizar(1 / 60, { derecha = true })
-      if sobre(m, p2) then llego = true; break end
+    for _, dt in ipairs({ 1 / 60, 1 / 30 }) do
+      local m = motor.nuevo()
+      local p1, p2 = m.plataformas[2], m.plataformas[3]
+      local j = m.jugador
+      -- Colocado en el borde derecho de la primera, ya apoyado.
+      j.x, j.y, j.vy = p1.x + p1.w - j.w, p1.y - j.h, 0
+      m:actualizar(dt, {})
+      esperar(sobre(m, p1), "empieza apoyado en la primera")
+      local llego = false
+      m:actualizar(dt, { derecha = true, saltar = true })
+      for _ = 1, 120 do
+        m:actualizar(dt, { derecha = true })
+        if sobre(m, p2) then llego = true; break end
+      end
+      esperar(llego, ("el salto a la derecha llega a la segunda con dt=%.4f"):format(dt))
     end
-    esperar(llego, "un salto hacia la derecha tendría que dejarlo encima")
   end)
 
   -- R-10: una moneda en el suelo y una encima de cada plataforma.

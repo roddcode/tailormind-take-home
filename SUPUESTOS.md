@@ -22,6 +22,9 @@ Formato libre; el contenido importa más que la forma.
 - *Para R-10, caerse solo recoloca al jugador y conserva lo recogido. R repone
   todas las monedas y pone el marcador a cero. F5 también repone las monedas y
   el marcador porque vuelve a crear el mundo con `motor.nuevo`.*
+- *R-17 no fija una duración: tomo hasta 0,60 s para un salto desde suelo
+  llano. Mantengo el impulso inmediato y aumento la gravedad al caer, sin
+  cambiar el mapa ni la velocidad horizontal.*
 
 ## Lo que dejé fuera, y por qué
 

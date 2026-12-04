@@ -12,9 +12,10 @@
 local motor = {}
 motor.__index = motor
 
-local GRAVEDAD = 1800      -- px/s²
-local VELOCIDAD = 260      -- px/s en horizontal
-local IMPULSO = 620        -- px/s al saltar
+local GRAVEDAD_SUBIDA = 1800  -- px/s²
+local GRAVEDAD_CAIDA = 3000   -- px/s²
+local VELOCIDAD = 260        -- px/s en horizontal
+local IMPULSO = 620          -- px/s al saltar
 
 -- El mundo mide siempre lo mismo; la ventana no. `m.ancho` y `m.alto` son el
 -- tamaño físico de la ventana, y `m.anchoLogico` y `m.altoLogico` el del mapa.
@@ -31,7 +32,7 @@ function motor.nuevo(ancho, alto)
   m.jugador = { x = 80, y = 100, vx = 0, vy = 0, w = 28, h = 36, enSuelo = false }
   m.plataformas = {
     { x = 0,   y = m.altoLogico - 40, w = m.anchoLogico, h = 40 },   -- el suelo
-    -- Cada escalón sube 90 px: el salto llega a unos 107 (IMPULSO² / 2·GRAVEDAD),
+    -- Cada escalón sube 90 px: el salto llega a unos 107 (IMPULSO² / 2·GRAVEDAD_SUBIDA),
     -- así que con más de eso la plataforma se ve pero no se alcanza.
     { x = 220, y = m.altoLogico - 130, w = 180, h = 18 },
     { x = 480, y = m.altoLogico - 220, w = 200, h = 18 },
@@ -70,7 +71,8 @@ function motor:actualizar(dt, entrada)
     j.enSuelo = false
   end
 
-  j.vy = j.vy + GRAVEDAD * dt
+  local gravedad = j.vy < 0 and GRAVEDAD_SUBIDA or GRAVEDAD_CAIDA
+  j.vy = j.vy + gravedad * dt
 
   -- Se mueve un eje cada vez: así una colisión en X no se come la de Y, que es
   -- de donde salen los bugs de atravesar esquinas.
